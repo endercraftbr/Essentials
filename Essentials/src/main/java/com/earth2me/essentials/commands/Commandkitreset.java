@@ -1,6 +1,7 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import net.ess3.api.TranslatableException;
 import org.bukkit.Server;
@@ -30,7 +31,7 @@ public class Commandkitreset extends EssentialsCommand {
             target = getPlayer(server, user, args, 1);
         }
 
-        target.setKitTimestamp(kitName, 0);
+        resetKitTimestamp(target, kitName);
         if (user.equals(target)) {
             user.sendTl("kitReset", kitName);
         } else {
@@ -50,8 +51,15 @@ public class Commandkitreset extends EssentialsCommand {
         }
 
         final User target = getPlayer(server, sender, args, 1);
-        target.setKitTimestamp(kitName, 0);
+        resetKitTimestamp(target, kitName);
         sender.sendTl("kitResetOther", kitName, target.getDisplayName());
+    }
+
+    private void resetKitTimestamp(final User target, final String kitName) throws Exception {
+        target.setKitTimestamp(kitName, 0);
+        if (ess instanceof Essentials) {
+            ((Essentials) ess).getGlobalKitCooldownStore().reset(target.getBase().getUniqueId(), kitName);
+        }
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.earth2me.essentials.commands.essentials.DebugCommand;
 import com.earth2me.essentials.commands.essentials.DumpCommand;
 import com.earth2me.essentials.commands.essentials.HomesCommand;
 import com.earth2me.essentials.commands.essentials.ItemTestCommand;
+import com.earth2me.essentials.commands.essentials.MigrateKitCooldownsCommand;
 import com.earth2me.essentials.commands.essentials.MooCommand;
 import com.earth2me.essentials.commands.essentials.NyanCommand;
 import com.earth2me.essentials.commands.essentials.ReloadCommand;
@@ -22,6 +23,7 @@ public class Commandessentials extends EssentialsTreeCommand {
         registerNode(new DumpCommand());
         registerNode(new ReloadCommand());
         registerNode(new CleanupCommand());
+        registerNode(new MigrateKitCooldownsCommand());
         registerNode(new HomesCommand());
         registerNode(new UsermapCommand());
         registerNode(new ItemTestCommand());

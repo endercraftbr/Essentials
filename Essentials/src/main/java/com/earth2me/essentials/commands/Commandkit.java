@@ -4,6 +4,7 @@ import com.earth2me.essentials.CommandSource;
 import com.earth2me.essentials.Kit;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.adventure.AdventureUtil;
+import com.earth2me.essentials.kits.KitCooldownClaim;
 import com.earth2me.essentials.utils.StringUtil;
 import net.ess3.api.TranslatableException;
 import org.bukkit.Server;
@@ -70,12 +71,22 @@ public class Commandkit extends EssentialsCommand {
         }
 
         for (final Kit kit : kits) {
+            KitCooldownClaim delayClaim = null;
+            boolean expanded = false;
             try {
 
                 kit.checkDelay(userFrom);
                 kit.checkAffordable(userFrom);
-                if (!kit.expandItems(userTo))
+                delayClaim = kit.claimDelay(userFrom);
+                if (!delayClaim.isAllowed()) {
+                    kit.checkDelay(userFrom, delayClaim.getNextUse());
+                }
+
+                if (!kit.expandItems(userTo)) {
+                    rollbackDelayClaim(kit, userFrom, delayClaim);
                     continue;
+                }
+                expanded = true;
                 kit.setTime(userFrom);
                 kit.chargeUser(userTo);
 
@@ -86,12 +97,30 @@ public class Commandkit extends EssentialsCommand {
                 userTo.sendTl("kitReceive", kit.getName());
 
             } catch (final NoChargeException ex) {
+                if (!expanded) {
+                    rollbackDelayClaim(kit, userFrom, delayClaim);
+                }
                 if (ess.getSettings().isDebug()) {
                     ess.getLogger().log(Level.INFO, "Soft kit error, abort spawning " + kit.getName(), ex);
                 }
             } catch (final Exception ex) {
+                if (!expanded) {
+                    rollbackDelayClaim(kit, userFrom, delayClaim);
+                }
                 ess.showError(userFrom.getSource(), ex, "\\ kit: " + kit.getName());
             }
+        }
+    }
+
+    private void rollbackDelayClaim(final Kit kit, final User user, final KitCooldownClaim delayClaim) {
+        if (delayClaim == null) {
+            return;
+        }
+
+        try {
+            kit.rollbackDelayClaim(user, delayClaim);
+        } catch (final Exception ex) {
+            ess.getLogger().log(Level.WARNING, "Unable to roll back kit cooldown claim for " + kit.getName(), ex);
         }
     }
 

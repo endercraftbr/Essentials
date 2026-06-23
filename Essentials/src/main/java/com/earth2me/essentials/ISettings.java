@@ -369,6 +369,22 @@ public interface ISettings extends IConf {
 
     boolean isCommandCooldownPersistent(String label);
 
+    String getSqlStorageJdbcUrl();
+
+    String getSqlStorageUsername();
+
+    String getSqlStoragePassword();
+
+    boolean isGlobalKitCooldownsEnabled();
+
+    String getGlobalKitCooldownsJdbcUrl();
+
+    String getGlobalKitCooldownsUsername();
+
+    String getGlobalKitCooldownsPassword();
+
+    String getGlobalKitCooldownsTable();
+
     boolean isNpcsInBalanceRanking();
 
     NumberFormat getCurrencyFormat();

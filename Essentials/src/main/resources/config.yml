@@ -360,6 +360,19 @@ skip-used-one-time-kits-from-kit-list: false
 # When enabled, armor from kits will automatically be equipped as long as the player's armor slots are empty.
 kit-auto-equip: false
 
+# Shared MariaDB/MySQL connection settings for Essentials features that support SQL-backed storage.
+storage:
+  mysql:
+    jdbc-url: 'jdbc:mariadb://localhost:3306/minecraft'
+    username: ''
+    password: ''
+
+# Stores kit cooldowns in the shared MariaDB/MySQL database so the same cooldown is enforced across multiple server instances.
+# When enabled and the database is unavailable, kit claims fail closed instead of falling back to local userdata.
+global-kit-cooldowns:
+  enabled: false
+  table: essentials_kit_cooldowns
+
 # Determines the functionality of the /createkit command.
 # If this is true, /createkit will give the user a link with the kit code.
 # If this is false, /createkit will add the kit to the 'kits.yml' config file directly.

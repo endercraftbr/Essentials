@@ -3,6 +3,9 @@ package com.earth2me.essentials;
 import com.earth2me.essentials.Trade.OverflowType;
 import com.earth2me.essentials.commands.NoChargeException;
 import com.earth2me.essentials.craftbukkit.Inventories;
+import com.earth2me.essentials.kits.GlobalKitCooldownStore;
+import com.earth2me.essentials.kits.KitCooldown;
+import com.earth2me.essentials.kits.KitCooldownClaim;
 import com.earth2me.essentials.textreader.IText;
 import com.earth2me.essentials.textreader.KeywordReplacer;
 import com.earth2me.essentials.textreader.SimpleTextInput;
@@ -58,8 +61,10 @@ public class Kit {
     }
 
     public void checkDelay(final User user) throws Exception {
-        final long nextUse = getNextUse(user);
+        checkDelay(user, getNextUse(user));
+    }
 
+    public void checkDelay(final User user, final long nextUse) throws Exception {
         if (nextUse == 0L) {
         } else if (nextUse < 0L) {
             user.sendTl("kitOnce");
@@ -92,38 +97,61 @@ public class Kit {
             return 0L;
         }
 
-        final Calendar time = new GregorianCalendar();
+        final long now = new GregorianCalendar().getTimeInMillis();
+        final double delay = getDelay();
+        final GlobalKitCooldownStore globalKitCooldownStore = getGlobalKitCooldownStore();
+        if (globalKitCooldownStore.isEnabled()) {
+            try {
+                return globalKitCooldownStore.getNextUse(user.getBase().getUniqueId(), kitName, delay, now);
+            } catch (final Exception e) {
+                throw new TranslatableException(e, "kitGlobalCooldownUnavailable");
+            }
+        }
 
-        double delay = 0;
+        final long lastTime = user.getKitTimestamp(kitName);
+        return KitCooldown.getNextUse(lastTime, delay, now);
+    }
+
+    public KitCooldownClaim claimDelay(final User user) throws Exception {
+        if (user.isAuthorized("essentials.kit.exemptdelay")) {
+            return KitCooldownClaim.allowed(0L);
+        }
+
+        final GlobalKitCooldownStore globalKitCooldownStore = getGlobalKitCooldownStore();
+        if (!globalKitCooldownStore.isEnabled()) {
+            return KitCooldownClaim.allowed(0L);
+        }
+
         try {
-            // Make sure delay is valid
-            delay = kit.containsKey("delay") ? ((Number) kit.get("delay")).doubleValue() : 0.0d;
+            return globalKitCooldownStore.claim(user.getBase().getUniqueId(), kitName, getDelay(), new GregorianCalendar().getTimeInMillis());
+        } catch (final Exception e) {
+            throw new TranslatableException(e, "kitGlobalCooldownUnavailable");
+        }
+    }
+
+    public void rollbackDelayClaim(final User user, final KitCooldownClaim claim) throws Exception {
+        if (!claim.isAllowed() || claim.getClaimedTimestamp() == 0L) {
+            return;
+        }
+
+        final GlobalKitCooldownStore globalKitCooldownStore = getGlobalKitCooldownStore();
+        if (!globalKitCooldownStore.isEnabled()) {
+            return;
+        }
+
+        globalKitCooldownStore.rollbackClaim(user.getBase().getUniqueId(), kitName, claim.getClaimedTimestamp());
+    }
+
+    private double getDelay() throws TranslatableException {
+        try {
+            return kit.containsKey("delay") ? ((Number) kit.get("delay")).doubleValue() : 0.0d;
         } catch (final Exception e) {
             throw new TranslatableException("kitError2");
         }
+    }
 
-        // When was the last kit used?
-        final long lastTime = user.getKitTimestamp(kitName);
-
-        // When can be use the kit again?
-        final Calendar delayTime = new GregorianCalendar();
-        delayTime.setTimeInMillis(lastTime);
-        delayTime.add(Calendar.SECOND, (int) delay);
-        delayTime.add(Calendar.MILLISECOND, (int) ((delay * 1000.0) % 1000.0));
-
-        if (lastTime == 0L || lastTime > time.getTimeInMillis()) {
-            // If we have no record of kit use, or its corrupted, give them benefit of the doubt.
-            return 0L;
-        } else if (delay < 0d) {
-            // If the kit has a negative kit time, it can only be used once.
-            return -1;
-        } else if (delayTime.before(time)) {
-            // If the kit was used in the past, but outside the delay time, it can be used.
-            return 0L;
-        } else {
-            // If the kit has been used recently, return the next time it can be used.
-            return delayTime.getTimeInMillis();
-        }
+    private GlobalKitCooldownStore getGlobalKitCooldownStore() {
+        return ess instanceof Essentials ? ((Essentials) ess).getGlobalKitCooldownStore() : GlobalKitCooldownStore.disabled();
     }
 
     @Deprecated

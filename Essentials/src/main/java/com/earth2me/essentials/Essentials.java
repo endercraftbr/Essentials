@@ -34,12 +34,19 @@ import com.earth2me.essentials.items.AbstractItemDb;
 import com.earth2me.essentials.items.CustomItemResolver;
 import com.earth2me.essentials.items.FlatItemDb;
 import com.earth2me.essentials.items.LegacyItemDb;
+import com.earth2me.essentials.kits.GlobalKitCooldownStore;
+import com.earth2me.essentials.kits.KitCooldownMigration;
+import com.earth2me.essentials.kits.SqlGlobalKitCooldownStore;
+import com.earth2me.essentials.kits.UnavailableGlobalKitCooldownStore;
 import com.earth2me.essentials.metrics.MetricsWrapper;
 import com.earth2me.essentials.perm.PermissionsDefaults;
 import com.earth2me.essentials.perm.PermissionsHandler;
 import com.earth2me.essentials.signs.SignBlockListener;
 import com.earth2me.essentials.signs.SignEntityListener;
 import com.earth2me.essentials.signs.SignPlayerListener;
+import com.earth2me.essentials.storage.sql.DriverManagerSqlConnectionProvider;
+import com.earth2me.essentials.storage.sql.SqlConnectionConfig;
+import com.earth2me.essentials.storage.sql.SqlTableName;
 import com.earth2me.essentials.textreader.IText;
 import com.earth2me.essentials.textreader.KeywordReplacer;
 import com.earth2me.essentials.textreader.SimpleTextInput;
@@ -184,6 +191,8 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
     private transient EssentialsTimer timer;
     private transient ProviderListener recipeBookEventProvider;
     private transient Kits kits;
+    private transient GlobalKitCooldownStore globalKitCooldownStore = GlobalKitCooldownStore.disabled();
+    private transient KitCooldownMigration kitCooldownMigration;
     private transient RandomTeleport randomTeleport;
     private transient UpdateChecker updateChecker;
     private transient AdventureFacet adventureFacet;
@@ -276,6 +285,9 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
             confList.add(settings);
             execTimer.mark("Settings");
 
+            initGlobalKitCooldownStore();
+            execTimer.mark("Init(GlobalKitCooldowns)");
+
             upgrade.preModules();
             execTimer.mark("Upgrade2");
 
@@ -292,6 +304,7 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
             kits = new Kits(this);
             confList.add(kits);
             upgrade.convertKits();
+            kitCooldownMigration = new KitCooldownMigration(this);
             execTimer.mark("Kits");
 
             randomTeleport = new RandomTeleport(this);
@@ -578,6 +591,10 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
         if (backup != null) {
             backup.stopTask();
         }
+        if (kitCooldownMigration != null) {
+            kitCooldownMigration.cancel();
+        }
+        closeGlobalKitCooldownStore();
 
         if (!TESTING) {
             this.getPermissionsHandler().unregisterContexts();
@@ -598,10 +615,15 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
     public void reload() {
         Trade.closeLog();
 
+        if (kitCooldownMigration != null) {
+            kitCooldownMigration.cancel();
+        }
+
         for (final IConf iConf : confList) {
             iConf.reloadConfig();
             execTimer.mark("Reload(" + iConf.getClass().getSimpleName() + ")");
         }
+        initGlobalKitCooldownStore();
 
         i18n.updateLocale(settings.getLocale());
         for (final String commandName : this.getDescription().getCommands().keySet()) {
@@ -616,6 +638,30 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
         registerListeners(pm);
 
         initAdventureFacet();
+    }
+
+    private void initGlobalKitCooldownStore() {
+        closeGlobalKitCooldownStore();
+        if (settings == null || !settings.isGlobalKitCooldownsEnabled()) {
+            globalKitCooldownStore = GlobalKitCooldownStore.disabled();
+            return;
+        }
+
+        try {
+            final SqlConnectionConfig sqlConnectionConfig = new SqlConnectionConfig(settings.getSqlStorageJdbcUrl(), settings.getSqlStorageUsername(), settings.getSqlStoragePassword());
+            globalKitCooldownStore = new SqlGlobalKitCooldownStore(new DriverManagerSqlConnectionProvider(sqlConnectionConfig), SqlTableName.of(settings.getGlobalKitCooldownsTable()));
+            getLogger().info("Global kit cooldowns enabled using table '" + settings.getGlobalKitCooldownsTable() + "'.");
+        } catch (final Exception e) {
+            globalKitCooldownStore = new UnavailableGlobalKitCooldownStore(e);
+            getLogger().log(Level.SEVERE, "Global kit cooldowns are enabled, but storage could not be initialized. Kit claims will be denied.", e);
+        }
+    }
+
+    private void closeGlobalKitCooldownStore() {
+        if (globalKitCooldownStore != null) {
+            globalKitCooldownStore.close();
+        }
+        globalKitCooldownStore = GlobalKitCooldownStore.disabled();
     }
 
     private void initAdventureFacet() {
@@ -943,6 +989,17 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
     @Override
     public Kits getKits() {
         return kits;
+    }
+
+    public GlobalKitCooldownStore getGlobalKitCooldownStore() {
+        return globalKitCooldownStore != null ? globalKitCooldownStore : GlobalKitCooldownStore.disabled();
+    }
+
+    public KitCooldownMigration getKitCooldownMigration() {
+        if (kitCooldownMigration == null) {
+            kitCooldownMigration = new KitCooldownMigration(this);
+        }
+        return kitCooldownMigration;
     }
 
     @Override

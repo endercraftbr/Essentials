@@ -1865,6 +1865,54 @@ public class Settings implements net.ess3.api.ISettings {
         return config.getBoolean("command-cooldown-persistence", true);
     }
 
+    @Override
+    public String getSqlStorageJdbcUrl() {
+        return getSqlStorageValue("jdbc-url", "");
+    }
+
+    @Override
+    public String getSqlStorageUsername() {
+        return getSqlStorageValue("username", "");
+    }
+
+    @Override
+    public String getSqlStoragePassword() {
+        return getSqlStorageValue("password", "");
+    }
+
+    private String getSqlStorageValue(final String key, final String defaultValue) {
+        final String storagePath = "storage.mysql." + key;
+        if (config.hasProperty(storagePath)) {
+            return config.getString(storagePath, defaultValue);
+        }
+        return config.getString("global-kit-cooldowns." + key, defaultValue);
+    }
+
+    @Override
+    public boolean isGlobalKitCooldownsEnabled() {
+        return config.getBoolean("global-kit-cooldowns.enabled", false);
+    }
+
+    @Override
+    public String getGlobalKitCooldownsJdbcUrl() {
+        return getSqlStorageJdbcUrl();
+    }
+
+    @Override
+    public String getGlobalKitCooldownsUsername() {
+        return getSqlStorageUsername();
+    }
+
+    @Override
+    public String getGlobalKitCooldownsPassword() {
+        return getSqlStoragePassword();
+    }
+
+    @Override
+    public String getGlobalKitCooldownsTable() {
+        return config.getString("global-kit-cooldowns.table", "essentials_kit_cooldowns");
+    }
+
     private boolean _isNpcsInBalanceRanking() {
         return config.getBoolean("npcs-in-balance-ranking", false);
     }
