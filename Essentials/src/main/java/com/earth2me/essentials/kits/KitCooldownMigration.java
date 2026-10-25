@@ -232,7 +232,12 @@ public class KitCooldownMigration {
     }
 
     private void sendSync(final CommandSource sender, final String message, final Object... args) {
-        ess.scheduleSyncDelayedTask(() -> sender.sendTl(message, args));
+        final Runnable send = () -> sender.sendTl(message, args);
+        if (sender.isPlayer() && sender.getPlayer() != null) {
+            ess.scheduleEntityDelayedTask(sender.getPlayer(), send);
+        } else {
+            ess.scheduleGlobalDelayedTask(send);
+        }
     }
 
     private static final class MigrationProgress {
