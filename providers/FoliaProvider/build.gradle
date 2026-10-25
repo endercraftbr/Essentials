@@ -10,7 +10,7 @@ dependencies {
     implementation(project(':providers:BaseProviders')) {
         exclude(module: 'spigot-api')
     }
-    compileOnly 'dev.folia:folia-api:1.20.1-R0.1-SNAPSHOT'
+    compileOnly 'dev.folia:folia-api:26.3.build.5-alpha'
 }
 
 essentials {
